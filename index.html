@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>횡단보도 안전 건너기 시뮬레이터</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+      background: #f0f4f8;
+      color: #1a1a2e;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #1a1a2e;
+      text-align: center;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #5a6a7e;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ── 씬 ── */
+    #scene {
+      width: 100%;
+      height: 340px;
+      background: #4a7c3f;
+      position: relative;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 1.5px solid #3a6030;
+    }
+
+    .road-h {
+      position: absolute;
+      top: 50%; transform: translateY(-50%);
+      width: 100%; height: 130px;
+      background: #555;
+    }
+
+    .road-v {
+      position: absolute;
+      left: 50%; transform: translateX(-50%);
+      width: 130px; height: 100%;
+      background: #555;
+      z-index: 1;
+    }
+
+    .crosswalk-h {
+      position: absolute;
+      top: 50%; transform: translateY(-50%);
+      left: calc(50% - 95px);
+      width: 190px; height: 130px;
+      z-index: 2;
+      display: flex; flex-direction: column; justify-content: space-around;
+    }
+
+    .cw-stripe {
+      width: 100%; height: 14px;
+      background: white; border-radius: 2px;
+    }
+
+    .crosswalk-v {
+      position: absolute;
+      left: 50%; transform: translateX(-50%);
+      top: calc(50% - 95px);
+      height: 190px; width: 130px;
+      z-index: 2;
+      display: flex; justify-content: space-around;
+    }
+
+    .cw-stripe-v {
+      height: 100%; width: 14px;
+      background: white; border-radius: 2px;
+    }
+
+    .traffic-light {
+      position: absolute;
+      z-index: 10;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+
+    .tl-box {
+      background: #1a1a1a;
+      border-radius: 6px;
+      padding: 6px 5px;
+      display: flex; flex-direction: column; gap: 5px;
+      border: 1.5px solid #333;
+    }
+
+    .tl-bulb {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #333;
+      transition: background 0.3s;
+    }
+
+    .tl-bulb.on-red    { background: #ff2d00; box-shadow: 0 0 8px #ff2d00aa; }
+    .tl-bulb.on-yellow { background: #FFD700; box-shadow: 0 0 8px #FFD700aa; }
+    .tl-bulb.on-green  { background: #00e676; box-shadow: 0 0 8px #00e676aa; }
+
+    .tl-pole {
+      width: 4px; height: 20px;
+      background: #666;
+    }
+
+    #pedestrian {
+      position: absolute;
+      z-index: 20;
+      font-size: 24px;
+      transition: left 0.15s, top 0.15s;
+      user-select: none;
+    }
+
+    .car {
+      position: absolute;
+      z-index: 8;
+      font-size: 28px;
+      transition: left 0.08s linear;
+    }
+
+    #car-v {
+      font-size: 28px;
+      position: absolute;
+      z-index: 8;
+      transition: top 0.08s linear;
+    }
+
+    .tree {
+      position: absolute;
+      font-size: 22px;
+      z-index: 5;
+    }
+
+    #phase-label {
+      position: absolute;
+      top: 10px; right: 12px;
+      z-index: 30;
+      font-size: 12px;
+      background: rgba(0,0,0,0.55);
+      color: white;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    /* ── 상태 바 ── */
+    #status-bar {
+      background: white;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid #e0e6ee;
+      min-height: 58px;
+    }
+
+    .status-icon { font-size: 22px; line-height: 1.4; }
+
+    .status-text {
+      font-size: 14px;
+      color: #2d3a4a;
+      line-height: 1.6;
+    }
+
+    .status-text b { color: #1a1a2e; }
+
+    /* ── 컨트롤 ── */
+    #controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    #controls button {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1.5px solid #c0cad8;
+      background: white;
+      color: #1a1a2e;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #controls button:hover { background: #eef2f7; }
+    #controls button:active { transform: scale(0.97); }
+    #controls button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #btn-start {
+      background: #1976d2 !important;
+      color: white !important;
+      border-color: #1565c0 !important;
+    }
+
+    #btn-start:hover { background: #1565c0 !important; }
+
+    #mode-label {
+      font-size: 13px;
+      color: #3a7d44;
+      margin-left: 4px;
+    }
+
+    /* ── 단계 목록 ── */
+    #step-list {
+      background: white;
+      border-radius: 12px;
+      border: 1px solid #e0e6ee;
+      overflow: hidden;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f4f8;
+      transition: background 0.25s;
+    }
+
+    .step-item:last-child { border-bottom: none; }
+
+    .step-num {
+      min-width: 26px; height: 26px;
+      background: #e8edf4;
+      color: #5a6a7e;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      flex-shrink: 0;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    .step-txt {
+      font-size: 14px;
+      color: #8a9aaa;
+      line-height: 1.6;
+      transition: color 0.25s;
+    }
+
+    .step-txt b { color: #8a9aaa; font-weight: 600; }
+
+    .step-item.active {
+      background: #f0faf3;
+    }
+
+    .step-item.active .step-num {
+      background: #2e7d32;
+      color: white;
+    }
+
+    .step-item.active .step-txt { color: #1a1a2e; }
+    .step-item.active .step-txt b { color: #2e7d32; }
+
+    .step-item.done .step-num { background: #c8e6c9; color: #2e7d32; }
+    .step-item.done .step-txt { color: #5a6a7e; }
+
+    /* ── 푸터 ── */
+    footer {
+      margin-top: 24px;
+      font-size: 12px;
+      color: #9aabb8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🚦 횡단보도 안전 건너기 시뮬레이터</h1>
+  <p class="subtitle">단계별로 따라하며 횡단보도 건너는 방법을 배워봐요!</p>
+
+  <div class="container">
+
+    <!-- 씬 -->
+    <div id="scene">
+      <div class="road-h"></div>
+      <div class="road-v"></div>
+
+      <div class="crosswalk-h">
+        <div class="cw-stripe"></div>
+        <div class="cw-stripe"></div>
+        <div class="cw-stripe"></div>
+        <div class="cw-stripe"></div>
+        <div class="cw-stripe"></div>
+        <div class="cw-stripe"></div>
+      </div>
+
+      <div class="crosswalk-v">
+        <div class="cw-stripe-v"></div>
+        <div class="cw-stripe-v"></div>
+        <div class="cw-stripe-v"></div>
+        <div class="cw-stripe-v"></div>
+        <div class="cw-stripe-v"></div>
+      </div>
+
+      <!-- 신호등 (왼쪽) -->
+      <div class="traffic-light" style="left:28%;top:33%;transform:translate(-50%,-50%)">
+        <div class="tl-box">
+          <div class="tl-bulb" id="b-red-l"></div>
+          <div class="tl-bulb" id="b-yel-l"></div>
+          <div class="tl-bulb" id="b-grn-l"></div>
+        </div>
+        <div class="tl-pole"></div>
+      </div>
+
+      <!-- 신호등 (오른쪽) -->
+      <div class="traffic-light" style="right:22%;top:33%;transform:translate(50%,-50%)">
+        <div class="tl-box">
+          <div class="tl-bulb" id="b-red-r"></div>
+          <div class="tl-bulb" id="b-yel-r"></div>
+          <div class="tl-bulb" id="b-grn-r"></div>
+        </div>
+        <div class="tl-pole"></div>
+      </div>
+
+      <!-- 나무 -->
+      <div class="tree" style="left:5%;top:12%">🌳</div>
+      <div class="tree" style="left:8%;top:68%">🌲</div>
+      <div class="tree" style="right:6%;top:12%">🌳</div>
+      <div class="tree" style="right:9%;top:68%">🌲</div>
+
+      <!-- 자동차 -->
+      <div class="car" id="car-left"  style="top:calc(50% - 48px);left:-10%">🚗</div>
+      <div class="car" id="car-right" style="top:calc(50% + 10px);left:112%;transform:scaleX(-1)">🚙</div>
+      <div id="car-v" style="left:calc(50% - 22px);top:-15%">🚕</div>
+
+      <!-- 보행자 -->
+      <div id="pedestrian" style="left:18%;top:65%">🧍</div>
+
+      <!-- 페이즈 라벨 -->
+      <div id="phase-label">대기 중</div>
+    </div>
+
+    <!-- 상태 바 -->
+    <div id="status-bar">
+      <div class="status-icon">💡</div>
+      <div class="status-text" id="status-text">
+        아래 <b>시뮬레이션 시작</b> 버튼을 누르면 횡단보도 안전 건너기를 단계별로 체험할 수 있어요.
+      </div>
+    </div>
+
+    <!-- 버튼 -->
+    <div id="controls">
+      <button id="btn-start" onclick="startSim()">▶ 시뮬레이션 시작</button>
+      <button id="btn-reset" onclick="resetSim()">↺ 처음으로</button>
+      <span id="mode-label"></span>
+    </div>
+
+    <!-- 단계 목록 -->
+    <div id="step-list">
+      <div class="step-item" id="s0">
+        <div class="step-num">1</div>
+        <div class="step-txt"><b>인도에서 대기</b> — 차도로 나가지 않고 인도 안쪽에 서서 신호를 기다립니다.</div>
+      </div>
+      <div class="step-item" id="s1">
+        <div class="step-num">2</div>
+        <div class="step-txt"><b>보행자 신호 확인</b> — 초록 불이 켜졌는지 반드시 확인합니다. 깜빡이면 건너지 않아요.</div>
+      </div>
+      <div class="step-item" id="s2">
+        <div class="step-num">3</div>
+        <div class="step-txt"><b>좌우 차량 확인</b> — 초록 불이라도 멈추지 않는 차가 있을 수 있으니 좌·우를 반드시 살핍니다.</div>
+      </div>
+      <div class="step-item" id="s3">
+        <div class="step-num">4</div>
+        <div class="step-txt"><b>손들고 건너기</b> — 손을 들어 운전자에게 내가 건너는 것을 알리며 천천히 건넙니다.</div>
+      </div>
+      <div class="step-item" id="s4">
+        <div class="step-num">5</div>
+        <div class="step-txt"><b>스마트폰 사용 금지</b> — 건너는 동안 핸드폰 보지 않기! 앞을 보며 빠르게 건넙니다.</div>
+      </div>
+      <div class="step-item" id="s5">
+        <div class="step-num">6</div>
+        <div class="step-txt"><b>안전하게 도착</b> — 반대편 인도에 완전히 올라선 후 주변을 한 번 더 확인합니다. 수고했어요!</div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>© 횡단보도 안전 교육 시뮬레이터 · 어린이 교통 안전을 위해 만들었어요</footer>
+
+  <script>
+    const ped         = document.getElementById('pedestrian');
+    const carL        = document.getElementById('car-left');
+    const carR        = document.getElementById('car-right');
+    const carV        = document.getElementById('car-v');
+    const phaseLabel  = document.getElementById('phase-label');
+    const statusText  = document.getElementById('status-text');
+
+    let simRunning = false;
+
+    /* ── 유틸 ── */
+    function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function setPedPos(leftPct, topPct) {
+      ped.style.left = leftPct + '%';
+      if (topPct !== undefined) ped.style.top = topPct + '%';
+    }
+
+    function setStatus(icon, html) {
+      document.querySelector('.status-icon').textContent = icon;
+      statusText.innerHTML = html;
+    }
+
+    /* ── 신호등 ── */
+    function setLights(state) {
+      ['b-red-l','b-red-r','b-yel-l','b-yel-r','b-grn-l','b-grn-r'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.className = 'tl-bulb';
+      });
+      if (state === 'red') {
+        ['b-red-l','b-red-r'].forEach(id => document.getElementById(id).classList.add('on-red'));
+      } else if (state === 'yellow') {
+        ['b-yel-l','b-yel-r'].forEach(id => document.getElementById(id).classList.add('on-yellow'));
+      } else if (state === 'green') {
+        ['b-grn-l','b-grn-r'].forEach(id => document.getElementById(id).classList.add('on-green'));
+      }
+    }
+
+    /* ── 단계 강조 ── */
+    function highlightStep(n) {
+      for (let i = 0; i < 6; i++) {
+        const el = document.getElementById('s' + i);
+        if (!el) continue;
+        if (i < n)       el.className = 'step-item done';
+        else if (i === n) el.className = 'step-item active';
+        else              el.className = 'step-item';
+      }
+    }
+
+    /* ── 차량 이동 ── */
+    function moveCarsAcross() {
+      return new Promise(resolve => {
+        let lx = -10, rx = 112, vy = -15;
+        let d1 = false, d2 = false, d3 = false;
+
+        function check() { if (d1 && d2 && d3) resolve(); }
+
+        function animL() { lx += 0.7; carL.style.left = lx + '%'; if (lx < 112) requestAnimationFrame(animL); else { d1 = true; check(); } }
+        function animR() { rx -= 0.7; carR.style.left = rx + '%'; if (rx > -12) requestAnimationFrame(animR); else { d2 = true; check(); } }
+        function animVDown() { vy += 0.6; carV.style.top = vy + '%'; if (vy < 112) requestAnimationFrame(animVDown); else { d3 = true; check(); } }
+
+        animL(); animR(); animVDown();
+      });
+    }
+
+    /* ── 보행자 이동 ── */
+    function movePed(fromPct, toPct, topPct, duration) {
+      return new Promise(resolve => {
+        const start = performance.now();
+        function frame(now) {
+          const t = Math.min((now - start) / duration, 1);
+          setPedPos(fromPct + (toPct - fromPct) * t, topPct);
+          if (t < 1) requestAnimationFrame(frame);
+          else resolve();
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    /* ── 시뮬레이션 메인 ── */
+    async function startSim() {
+      if (simRunning) return;
+      simRunning = true;
+      document.getElementById('btn-start').disabled = true;
+      document.getElementById('mode-label').textContent = '';
+
+      // 초기화
+      setLights('red');
+      phaseLabel.textContent = '차량 신호 초록';
+      setPedPos(18, 65);
+      ped.textContent = '🧍';
+
+      // 1단계: 인도 대기
+      highlightStep(0);
+      setStatus('🧍', '<b>1단계: 인도에서 대기</b><br>차도 밖 인도에서 신호를 기다립니다. 발이 차도에 닿지 않도록 주의하세요!');
+      await delay(2200);
+
+      // 2단계: 빨간불 확인
+      highlightStep(1);
+      setStatus('🔴', '<b>2단계: 보행자 신호 확인</b><br>지금은 <b>빨간불</b>입니다. 절대로 건너면 안 됩니다!');
+      setLights('red');
+      phaseLabel.textContent = '보행자 적색 신호';
+      await delay(1500);
+
+      // 차량 통행
+      setStatus('🚗', '<b>차량 통행 중</b><br>빨간불에 차들이 지나갑니다. 절대 나가지 마세요!');
+      await moveCarsAcross();
+      await delay(500);
+
+      // 초록불
+      highlightStep(1);
+      setLights('green');
+      phaseLabel.textContent = '보행자 녹색 신호';
+      setStatus('🟢', '<b>초록불!</b><br>이제 건너도 될 수 있지만, 바로 나가지 말고 먼저 차를 확인하세요!');
+      await delay(1800);
+
+      // 3단계: 좌우 확인
+      highlightStep(2);
+      setStatus('👀', '<b>3단계: 좌·우 차량 확인</b><br>고개를 왼쪽, 오른쪽으로 돌려 차가 완전히 멈췄는지 꼭 확인합니다.');
+      ped.textContent = '👀';
+      await delay(700);
+      ped.textContent = '🧍';
+      await delay(400);
+      ped.textContent = '👀';
+      await delay(700);
+      ped.textContent = '🧍';
+      await delay(800);
+
+      // 4단계: 손들고 건너기
+      highlightStep(3);
+      setStatus('🙋', '<b>4단계: 손을 들고 출발!</b><br>손을 들어 운전자에게 신호를 보내며 횡단보도 안에서 걸어갑니다.');
+      ped.textContent = '🙋';
+      const pedMovePromise = movePed(18, 80, 65, 3200);
+
+      // 5단계: 스마트폰 금지 메시지 (이동 중간에)
+      await delay(1600);
+      highlightStep(4);
+      setStatus('📵', '<b>5단계: 스마트폰 절대 금지!</b><br>건너는 동안 핸드폰을 보지 않습니다. 항상 앞을 주시하세요!');
+      ped.textContent = '🚶';
+      await pedMovePromise;
+
+      // 6단계: 안전 도착
+      highlightStep(5);
+      setPedPos(82, 65);
+      ped.textContent = '🎉';
+      phaseLabel.textContent = '안전 도착!';
+      setStatus('✅', '<b>6단계: 안전하게 도착!</b><br>반대편 인도에 올라섰습니다. 주변을 다시 한 번 확인하세요. 정말 잘했어요! 👏');
+
+      await delay(2500);
+      simRunning = false;
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('mode-label').textContent = '✔ 완료 — 다시 해보려면 처음으로를 누르세요';
+    }
+
+    /* ── 리셋 ── */
+    function resetSim() {
+      simRunning = false;
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('mode-label').textContent = '';
+      setPedPos(18, 65);
+      ped.textContent = '🧍';
+      setLights('red');
+      phaseLabel.textContent = '대기 중';
+      carL.style.left = '-10%';
+      carR.style.left = '112%';
+      carV.style.top  = '-15%';
+      highlightStep(-1);
+      setStatus('💡', '아래 <b>시뮬레이션 시작</b> 버튼을 누르면 횡단보도 안전 건너기를 단계별로 체험할 수 있어요.');
+    }
+
+    // 초기 신호등
+    setLights('red');
+  </script>
+</body>
+</html>
